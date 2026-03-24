@@ -1,0 +1,16 @@
+# Backend
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.2
+
+# UI
+streamlit==1.39.0
+pandas==2.2.3
+requests==2.32.3
+
+# LLM providers (install as needed)
+anthropic==0.34.2          # for LLM_PROVIDER=anthropic
+# boto3==1.35.0             # for LLM_PROVIDER=bedrock / EXECUTOR=ssm
+
+# Utilities
+python-dotenv==1.0.1
