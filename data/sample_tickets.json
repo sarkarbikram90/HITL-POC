@@ -1,0 +1,38 @@
+[
+  {
+    "ticket_id": "INC0012345",
+    "short_description": "Disk space critically low on prod-web-01",
+    "description": "The server prod-web-01 is reporting disk usage at 96% on /var partition. Application logs are failing to write. Alerts triggered at 2024-01-15 14:22 UTC. Nginx error logs show: 'No space left on device'. Teams are unable to deploy.",
+    "priority": "P1",
+    "service": "web-frontend",
+    "affected_host": "prod-web-01",
+    "timestamp": "2024-01-15T14:22:00Z"
+  },
+  {
+    "ticket_id": "INC0012346",
+    "short_description": "CPU usage spiking to 100% on api-server-03",
+    "description": "API server api-server-03 has been running at 95-100% CPU for the past 20 minutes. Response times have degraded from 200ms to 8000ms. Users are experiencing timeouts. Top process appears to be a Python worker consuming 87% CPU.",
+    "priority": "P2",
+    "service": "payment-api",
+    "affected_host": "api-server-03",
+    "timestamp": "2024-01-15T15:10:00Z"
+  },
+  {
+    "ticket_id": "INC0012347",
+    "short_description": "Auth service is down - users cannot login",
+    "description": "The authentication service has been unresponsive since 16:05 UTC. Health checks are failing. Error in logs: 'Connection refused on port 8080'. Last deployment was 2 hours ago. Rolling back did not help. Service needs immediate restart.",
+    "priority": "P1",
+    "service": "auth-service",
+    "affected_host": "auth-prod-02",
+    "timestamp": "2024-01-15T16:08:00Z"
+  },
+  {
+    "ticket_id": "INC0012348",
+    "short_description": "Memory usage at 92% on db-replica-01",
+    "description": "Database replica db-replica-01 showing 92% memory utilization. Query performance has degraded. OOM killer may be triggered soon. Buffer pool appears bloated. Application teams reporting slow read queries.",
+    "priority": "P2",
+    "service": "database",
+    "affected_host": "db-replica-01",
+    "timestamp": "2024-01-15T17:00:00Z"
+  }
+]

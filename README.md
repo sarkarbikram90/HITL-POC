@@ -73,7 +73,7 @@
 ## Folder Structure
 
 ```
-ai-l1-remediation/
+HITL-POC/
 │
 ├── backend/
 │   ├── main.py          # FastAPI app — all HTTP endpoints

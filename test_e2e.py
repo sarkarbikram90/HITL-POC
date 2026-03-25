@@ -14,7 +14,7 @@ import argparse
 import requests
 from pathlib import Path
 
-API_BASE = "http://localhost:8000"
+API_BASE = "http://localhost:8008"
 SAMPLES  = Path("data/sample_tickets.json")
 SEP      = "─" * 60
 
