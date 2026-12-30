@@ -6,10 +6,14 @@ Two layers:
 2. WHITELIST  — prefix/exact patterns that are explicitly allowed
 """
 import re
+import shlex
 import logging
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
+
+# Shell metacharacters that allow command chaining, substitution, or redirection
+SHELL_METACHAR_PATTERN = re.compile(r"[;&|`$()><\n\r\x00]")
 
 # ── Blocklist (highest priority) ────────────────────────────────────────────
 # If any pattern matches, the command is ALWAYS blocked.
@@ -34,7 +38,7 @@ BLOCKED_PATTERNS: list[re.Pattern] = [
 # ── Whitelist (command must start with one of these) ─────────────────────────
 ALLOWED_PREFIXES: list[str] = [
     # Diagnostics
-    "df ", "df\n", "df -",
+    "df ", "df -",
     "du ", "du -",
     "free ", "free -",
     "top ", "top -",
@@ -66,8 +70,6 @@ ALLOWED_PREFIXES: list[str] = [
     # Cleanup (scoped)
     "find /tmp",
     "find /var/log",
-    "sync && echo 3",
-    "echo 3 >",
     # Process info
     "lsof ",
     "strace ",
@@ -82,10 +84,24 @@ class ValidationResult:
 
 
 def validate_command(cmd: str) -> ValidationResult:
-    """Validate a single command against blocklist and whitelist."""
+    """Validate a single command against shell metacharacters, blocklist, and whitelist."""
     stripped = cmd.strip()
 
     if not stripped:
+        return ValidationResult(cmd, False, "Empty command")
+
+    # 0. Block shell metacharacters to prevent command chaining/injection
+    if SHELL_METACHAR_PATTERN.search(stripped):
+        logger.warning("BLOCKED command with shell metacharacters: %s", stripped)
+        return ValidationResult(cmd, False, "Blocked — shell metacharacters are not permitted")
+
+    # Ensure command parses cleanly into argv tokens without shell expansion
+    try:
+        tokens = shlex.split(stripped)
+    except ValueError as e:
+        logger.warning("BLOCKED malformed command: %s (%s)", stripped, e)
+        return ValidationResult(cmd, False, f"Blocked — invalid command syntax: {e}")
+    if not tokens:
         return ValidationResult(cmd, False, "Empty command")
 
     # 1. Check blocklist first

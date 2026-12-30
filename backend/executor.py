@@ -9,11 +9,13 @@ Supports:
 Set EXECUTOR=ssm | local | mock in .env
 """
 import os
+import shlex
 import time
 import logging
 import subprocess
 from datetime import datetime
 from models import ExecutionResult
+from validator import validate_command
 
 logger = logging.getLogger(__name__)
 
@@ -111,12 +113,18 @@ def _run_mock(commands: list[str], host: str) -> ExecutionResult:
 
 
 def _run_local(commands: list[str], host: str) -> ExecutionResult:
-    """Run commands locally via subprocess (for dev/testing on localhost)."""
+    """Run validated commands locally via subprocess without shell expansion."""
     outputs = []
     for cmd in commands:
+        validation = validate_command(cmd)
+        if not validation.is_allowed:
+            outputs.append(f"$ {cmd}\n[BLOCKED: {validation.reason}]")
+            logger.warning("[LOCAL EXEC] Blocked command: %s (%s)", cmd, validation.reason)
+            continue
         try:
+            argv = shlex.split(cmd)
             result = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True, timeout=30
+                argv, shell=False, capture_output=True, text=True, timeout=30
             )
             stdout = result.stdout or ""
             stderr = result.stderr or ""

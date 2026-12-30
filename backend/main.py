@@ -10,12 +10,14 @@ Endpoints:
   GET  /feedback/stats  — feedback loop stats
   GET  /health          — liveness check
 """
+import hmac
 import logging
+import os
 import sys
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -48,7 +50,7 @@ logger = logging.getLogger(__name__)
 # ── App lifecycle ─────────────────────────────────────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    import os, pathlib
+    import pathlib
     pathlib.Path("logs").mkdir(exist_ok=True)
     db_logger.init_db()
     logger.info("AI-L1 Remediation API started")
@@ -63,12 +65,38 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_allowed_origins = [
+    o.strip()
+    for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:8501,http://127.0.0.1:8501").split(",")
+    if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_allowed_origins,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Key"],
 )
+
+
+def verify_api_key(
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> None:
+    """Require HITL_API_KEY when configured (or fail closed in production)."""
+    expected = os.getenv("HITL_API_KEY", "").strip()
+    env = os.getenv("HITL_ENV", "development").strip().lower()
+    if not expected:
+        if env in ("production", "prod", "staging"):
+            raise HTTPException(status_code=503, detail="HITL_API_KEY must be configured in production")
+        return
+
+    provided = x_api_key
+    if not provided and authorization and authorization.startswith("Bearer "):
+        provided = authorization[len("Bearer "):].strip()
+
+    if not provided or not hmac.compare_digest(provided, expected):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 
 # ── Request/Response models ───────────────────────────────────────────────────
@@ -84,7 +112,7 @@ def health():
     return {"status": "ok", "service": "ai-l1-remediation"}
 
 
-@app.post("/ticket", response_model=AnalyzeResponse, status_code=201)
+@app.post("/ticket", response_model=AnalyzeResponse, status_code=201, dependencies=[Depends(verify_api_key)])
 def ingest_ticket(payload: TicketPayload):
     """
     Full pipeline:
@@ -156,7 +184,7 @@ def list_tickets(limit: int = 20):
     return db_logger.list_incidents(limit=limit)
 
 
-@app.post("/decide/{ticket_id}")
+@app.post("/decide/{ticket_id}", dependencies=[Depends(verify_api_key)])
 def record_decision(ticket_id: str, body: DecisionRequest):
     """Record human HITL approval or rejection."""
     record = db_logger.get_incident(ticket_id)
@@ -192,7 +220,7 @@ def record_decision(ticket_id: str, body: DecisionRequest):
     }
 
 
-@app.post("/execute/{ticket_id}")
+@app.post("/execute/{ticket_id}", dependencies=[Depends(verify_api_key)])
 def execute_ticket(ticket_id: str):
     """Execute approved commands on the target host."""
     record = db_logger.get_incident(ticket_id)
